@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.1 - 2026-12-14
 
 - Submodules and nested repositories are part of the fingerprint, instead of making every check `unknown`.
 - Fixed: on Windows, parallel runs of the same check could fail with exit code 125.
