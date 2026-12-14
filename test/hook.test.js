@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
@@ -82,4 +83,26 @@ test('init suggests checks, keeps existing settings, and is safe to repeat', (t)
   r.write('.claude/settings.json', '{ broken');
   assert.equal(r.run(['init', '--claude']).status, 125);
   assert.equal(fs.readFileSync(path.join(r.root, '.claude/settings.json'), 'utf8'), '{ broken');
+});
+
+test('init --claude --local starts node directly, stays out of git, and never doubles the hook', (t) => {
+  const r = repo(t, CONFIG);
+  const file = '.claude/settings.local.json';
+  assert.equal(r.run(['init', '--local']).status, 125);
+  assert.equal(r.run(['init', '--claude', '--local']).status, 0);
+  assert.match(r.run(['init', '--claude', '--local']).stdout, /already has the hook/);
+  assert.doesNotMatch(r.git('status', '--porcelain', '-uall'), /settings\.local/);
+  const { hooks: [hook] } = JSON.parse(fs.readFileSync(path.join(r.root, file), 'utf8')).hooks.PreToolUse[0];
+  const input = JSON.stringify({ tool_name: 'Bash', tool_input: { command: 'npm test | tail' }, cwd: r.root });
+  const { stdout } = spawnSync(hook.command, hook.args, { input, encoding: 'utf8' });
+  assert.equal(JSON.parse(stdout).hookSpecificOutput.permissionDecision, 'deny');
+
+  fs.rmSync(path.join(r.root, file));
+  r.run(['init', '--claude']);
+  assert.match(r.run(['init', '--claude', '--local']).stderr, /both would run/);
+  fs.rmSync(path.join(r.root, '.claude/settings.json'));
+  r.write(file, '{}');
+  r.git('add', '-f', file);
+  assert.match(r.run(['init', '--claude', '--local']).stderr, /committed to git/);
+  assert.equal(fs.readFileSync(path.join(r.root, file), 'utf8'), '{}');
 });
