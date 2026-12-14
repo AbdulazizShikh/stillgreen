@@ -8,17 +8,23 @@ import { git } from './git.js';
 const ATTEMPTS = 3;
 const sha = (data) => createHash('sha256').update(data).digest('hex');
 
-class Unprovable extends Error {}
-
-function listFiles(root, ignore) {
+// [name, gitlink]: gitlink is the commit of a submodule that is not checked out, whose files are not here
+function listFiles(root, ignore, prefix = '') {
   const scope = ['--', '.', ...ignore.map((pattern) => `:(top,exclude,glob)${pattern}`)];
-  const staged = git(root, ['ls-files', '-s', '-z', ...scope]).split('\0').filter(Boolean);
-  if (staged.some((entry) => entry.startsWith('160000 '))) throw new Unprovable('submodules are not supported yet');
-  const tracked = staged.map((entry) => entry.slice(entry.indexOf('\t') + 1));
-  const untracked = git(root, ['ls-files', '-o', '--exclude-standard', '-z', ...scope]).split('\0').filter(Boolean);
-  const nested = untracked.find((file) => file.endsWith('/'));
-  if (nested) throw new Unprovable(`nested git repository: ${nested}`);
-  return [...new Set([...tracked, ...untracked])].sort();
+  const found = new Map();
+  // the patterns belong to the outer repository: they can leave out a whole submodule, not a part of one
+  const enter = (dir) => listFiles(path.join(root, dir), [], `${prefix}${dir}/`).forEach(([name, link]) => found.set(name, link));
+  for (const entry of git(root, ['ls-files', '-s', '-z', ...scope]).split('\0').filter(Boolean)) {
+    const name = entry.slice(entry.indexOf('\t') + 1);
+    if (!entry.startsWith('160000 ')) found.set(prefix + name, null);
+    else if (fs.existsSync(path.join(root, name, '.git'))) enter(name);
+    else found.set(prefix + name, entry.split(' ')[1]);
+  }
+  for (const name of git(root, ['ls-files', '-o', '--exclude-standard', '-z', ...scope]).split('\0').filter(Boolean)) {
+    if (name.endsWith('/')) enter(name.slice(0, -1));
+    else found.set(prefix + name, null);
+  }
+  return [...found].sort(([a], [b]) => (a < b ? -1 : 1));
 }
 
 function stamp(file) {
@@ -43,16 +49,16 @@ function attempt(root, ignore) {
   const names = listFiles(root, ignore);
   const stamps = new Map();
   const files = {};
-  for (const name of names) {
+  for (const [name, gitlink] of names) {
     const file = path.join(root, name);
     const before = stamp(file);
     stamps.set(name, before.key);
-    files[name] = digest(file, before);
+    files[name] = gitlink ? `commit:${gitlink}` : digest(file, before);
   }
   // an edit to a file that was already read would otherwise go unseen
   const again = listFiles(root, ignore);
   const stable = again.length === names.length
-    && again.every((name, i) => name === names[i] && stamp(path.join(root, name)).key === stamps.get(name));
+    && again.every(([name, gitlink], i) => name === names[i][0] && gitlink === names[i][1] && stamp(path.join(root, name)).key === stamps.get(name));
   return stable ? { id: sha(JSON.stringify(Object.entries(files))), files } : null;
 }
 
@@ -64,7 +70,6 @@ export function fingerprint(root, ignore = []) {
       const result = attempt(root, ignore);
       if (result) return result;
     } catch (error) {
-      if (error instanceof Unprovable) return { id: null, reason: error.message };
       reason = `could not read the files: ${error.message.split('\n')[0]}`;
     }
   }

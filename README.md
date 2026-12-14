@@ -87,7 +87,7 @@ Also add this line to `CLAUDE.md` or `AGENTS.md`:
 - Databases, services, `node_modules`, ignored files such as `.env`, git history and tool versions are not
   part of the fingerprint. Do not register checks that depend mostly on those.
 - An edit that is undone while the check runs is not noticed.
-- Repositories with submodules or nested repositories are always `unknown` for now.
+- `ignore` can leave out a whole submodule, not a part of one. A submodule that is not checked out counts by its commit.
 - Anyone with a shell can forge a result. This guards against mistakes, not against cheating, and does not replace CI.
 - Every file is read for each fingerprint, so very large repositories will feel it.
 
