@@ -48,6 +48,10 @@ test('redirect is off by default, and covers only the whole check at the root', 
     assert.equal(ask(command), null, command);
   }
   assert.equal(ask('npm test', path.join(r.root, 'sub')), null);
+  assert.equal(ask('cd ~ && npm test'), null);
+  // a ~ inside a path is an ordinary character, as in the short names of Windows
+  fs.mkdirSync(path.join(r.root, 'SUB~1'));
+  assert.match(ask('cd SUB~1 && cd .. && npm test') ?? '', /Run it as/);
 });
 
 test('the command line hook answers in the agent format, and never fails', (t) => {

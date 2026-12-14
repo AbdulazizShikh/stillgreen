@@ -17,7 +17,7 @@ typecheck  never    run: stillgreen run typecheck
 
 No dependencies, no network, no account. Works with any language: a check is just a command.
 
-> Early version. Tested on Windows so far. Linux and macOS are not tested yet.
+> Early version. The tests run on Windows, Linux and macOS.
 
 [ملخص بالعربية](README.ar.md)
 

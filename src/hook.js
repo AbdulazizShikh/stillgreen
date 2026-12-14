@@ -18,7 +18,7 @@ const samePath = (a, b) => (process.platform === 'win32' ? a.toLowerCase() === b
 
 function changeDir(cwd, text) {
   let target = text.slice(2).trim().replace(/^(["'])(.*)\1$/, '$2');
-  if (/[$~*]/.test(target) || target === '-' || !target) return null;
+  if (/[$*]|^~/.test(target) || target === '-' || !target) return null;
   if (process.platform === 'win32') target = target.replace(/^\/([a-z])(?=\/|$)/i, '$1:/');
   return path.resolve(cwd, target);
 }
