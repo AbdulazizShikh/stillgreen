@@ -34,6 +34,7 @@ Then, in your project:
 ```sh
 stillgreen init            # writes stillgreen.json
 stillgreen init --claude   # also adds the Claude Code hook to .claude/settings.json
+                           # (add --local for a faster hook on this machine only)
 stillgreen run             # runs every check
 ```
 
@@ -44,7 +45,7 @@ stillgreen run             # runs every check
 | `stillgreen run [name...]` | Runs checks and records the results |
 | `stillgreen run -- <command>` | Runs part of a check, such as one test file. Real exit code and full log, never recorded as the check |
 | `stillgreen status [name...] [--json]` | Exits 0 only if every check passed on the current code |
-| `stillgreen init [--claude] [--codex]` | Writes the config, optionally adds the agent hook |
+| `stillgreen init [--claude [--local]] [--codex]` | Writes the config, optionally adds the agent hook |
 
 States: `passed`, `failed`, `stale`, `never`, and `unknown` when the state of the code cannot be proven.
 
@@ -74,6 +75,10 @@ A Python project is the same: `{ "checks": { "test": "pytest -q", "lint": "ruff 
 Before a shell command runs, the hook refuses the ones that lose a check's exit code, such as
 `npm test | tail` or `npm test || true`, and tells the agent what to run instead. Anything it cannot
 read with confidence passes.
+
+By default the hook goes in `.claude/settings.json`, to share with your team. On Windows the launcher that npm
+creates is slow, so `stillgreen init --claude --local` writes `.claude/settings.local.json` instead: it starts
+Node directly, and stays out of git.
 
 It works with the Claude Code `Bash` tool. Codex support follows its documentation and is experimental.
 

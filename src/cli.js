@@ -2,7 +2,9 @@ import { TOOL_ERROR, ToolError } from './errors.js';
 
 const HELP = `stillgreen: did the checks pass on the code you have right now?
 
-  stillgreen init [--claude] [--codex]   write stillgreen.json, optionally add the agent hook
+  stillgreen init                        write stillgreen.json
+  stillgreen init --claude [--local]     and add the Claude Code hook; --local is faster, for this machine only
+  stillgreen init --codex                and add the Codex hook (experimental)
   stillgreen run [name...]               run checks and record the result for this exact code
   stillgreen run -- <command>            run part of a check: real exit code and full log, not recorded
   stillgreen status [name...] [--json]   passed, failed, stale, never or unknown. Exits 0 only if all passed
@@ -45,10 +47,11 @@ async function command([name, ...args]) {
   const { locate } = await import('./git.js');
   const place = locate(process.cwd());
   if (name === 'init') {
-    onlyFlags(args, ['--claude', '--codex']);
+    onlyFlags(args, ['--claude', '--codex', '--local']);
+    if (args.includes('--local') && !args.includes('--claude')) throw new ToolError('--local goes with --claude');
     const { ADVICE, initConfig, initHook } = await import('./init.js');
     print(initConfig(place.root));
-    if (args.includes('--claude')) print(initHook(place.root, 'claude'));
+    if (args.includes('--claude')) print(initHook(place.root, args.includes('--local') ? 'local' : 'claude'));
     if (args.includes('--codex')) print(`${initHook(place.root, 'codex')} (experimental; Codex asks you to trust it)`);
     print(ADVICE);
     return 0;
