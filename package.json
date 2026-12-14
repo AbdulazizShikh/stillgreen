@@ -1,0 +1,29 @@
+{
+  "name": "stillgreen",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Did the checks pass on the code you have right now? Real exit codes, full logs and stale-result detection for AI coding agents and humans.",
+  "type": "module",
+  "bin": {
+    "stillgreen": "bin/stillgreen.js"
+  },
+  "files": [
+    "bin",
+    "src"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test"
+  },
+  "keywords": [
+    "ai-agents",
+    "claude-code",
+    "codex",
+    "testing",
+    "verification",
+    "cli"
+  ],
+  "license": "MIT"
+}
