@@ -7,23 +7,39 @@ const VERSION = 1;
 const KEEP_RUNS = 50;
 const KEEP_LOGS = 10;
 
+// Windows refuses to replace or open a file for the moment another process holds it
+const BUSY = new Set(['EPERM', 'EACCES', 'EBUSY']);
+
+function patiently(action) {
+  for (let wait = 5; ; wait *= 2) {
+    try {
+      return action();
+    } catch (error) {
+      if (!BUSY.has(error.code) || wait > 1000) throw error;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, wait * (0.5 + Math.random()));
+    }
+  }
+}
+
 function writeAtomic(file, value) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const temp = `${file}.${process.pid}.${randomBytes(4).toString('hex')}.tmp`;
   try {
     fs.writeFileSync(temp, JSON.stringify(value));
-    fs.renameSync(temp, file);
+    patiently(() => fs.renameSync(temp, file));
   } catch (error) {
     fs.rmSync(temp, { force: true });
     throw error;
   }
 }
 
+// null when it is gone or damaged. A file that stays locked throws: skipping a result could hide a failure
 function readJson(file) {
   try {
-    return JSON.parse(fs.readFileSync(file, 'utf8'));
-  } catch {
-    return null;
+    return JSON.parse(patiently(() => fs.readFileSync(file, 'utf8')));
+  } catch (error) {
+    if (error.code === 'ENOENT' || error instanceof SyntaxError) return null;
+    throw error;
   }
 }
 
