@@ -119,12 +119,51 @@ test('ignored paths do not make it stale, and status says so', (t) => {
   assert.match(r.run(['status']).stdout, /changes ignored in: docs/);
 });
 
-test('a nested repository cannot be proven', (t) => {
+test('files of a nested repository count', (t) => {
   const r = repo(t);
-  r.run(['run']);
   fs.mkdirSync(path.join(r.root, 'inner'));
   r.git('init', '-q', 'inner');
   r.write('inner/a.js', '1');
+  r.run(['run']);
+  assert.equal(r.state().state, 'passed');
+  r.write('inner/a.js', '2');
+  assert.deepEqual([r.state().state, r.state().changed], ['stale', ['inner/a.js']]);
+});
+
+test('files of submodules count at any depth; one that is not checked out counts by its commit', (t) => {
+  const deep = repo(t);
+  const lib = repo(t);
+  const r = repo(t);
+  const add = (into, from, name) => {
+    into.git('-c', 'protocol.file.allow=always', 'submodule', '--quiet', 'add', from.root, name);
+    into.git('commit', '-qm', name);
+  };
+  add(lib, deep, 'deep');
+  add(r, lib, 'lib');
+  r.run(['run']);
+  assert.equal(r.state().state, 'passed');
+  r.git('-c', 'protocol.file.allow=always', 'submodule', '--quiet', 'update', '--init', '--recursive');
+  assert.equal(r.state().state, 'stale');
+  r.run(['run']);
+  assert.equal(r.state().state, 'passed');
+  r.write('lib/deep/check.js', '// edited');
+  assert.deepEqual(r.state().changed, ['lib/deep/check.js']);
+  r.run(['run']);
+  r.write('lib/new.js', 'x');
+  assert.deepEqual(r.state().changed, ['lib/new.js']);
+  fs.rmSync(path.join(r.root, 'lib/new.js'));
+  // an ignored submodule is left out completely
+  r.write('stillgreen.json', JSON.stringify({ checks: { test: 'node check.js' }, ignore: ['lib'] }));
+  r.run(['run']);
+  r.write('lib/new.js', 'x');
+  assert.equal(r.state().state, 'passed');
+});
+
+test('a submodule that git cannot read is unknown, never passed', (t) => {
+  const r = repo(t);
+  r.run(['run']);
+  r.write('broken/.git', 'gitdir: nowhere');
+  r.git('update-index', '--add', '--cacheinfo', `160000,${r.git('rev-parse', 'HEAD').trim()},broken`);
   assert.equal(r.state().state, 'unknown');
 });
 
