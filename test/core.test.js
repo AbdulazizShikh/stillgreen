@@ -100,7 +100,7 @@ test('overlapping runs that disagree are unknown', () => {
 
 test('parallel runs do not damage the results', async (t) => {
   const r = repo(t);
-  assert.deepEqual(await Promise.all([1, 2, 3, 4].map(() => r.start(['run']))), [0, 0, 0, 0]);
+  assert.deepEqual(await Promise.all(Array.from({ length: 6 }, () => r.start(['run']))), Array(6).fill(0));
   assert.equal(r.state().state, 'passed');
 });
 
